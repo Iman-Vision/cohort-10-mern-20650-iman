@@ -7,32 +7,41 @@ import { connectDB, disconnectDB } from "./config/db.js";
 let server: Server | undefined;
 let isShuttingDown = false;
 let exitStatusCode = 0;
+let isConnecting = false;
 
 // Retry connecting to MongoDB using bounded exponential backoff
-const connectWithRetry = async (maxRetries = 5, initialDelayMs = 1000): Promise<void> => {
-  let attempt = 0;
-  let delay = initialDelayMs;
+const connectWithRetry = async (maxAttempts = 10, baseDelayMs = 2000): Promise<void> => {
+  if (isConnecting) {
+    return;
+  }
+  isConnecting = true;
 
-  while (attempt < maxRetries) {
-    attempt++;
-    try {
-      await connectDB();
-      return;
-    } catch (dbError: unknown) {
-      const err = dbError instanceof Error ? dbError : new Error(String(dbError));
-      logger.warn(
-        `MongoDB connection attempt ${attempt}/${maxRetries} failed: ${err.message}. Retrying in ${delay}ms...`,
-      );
-      if (attempt < maxRetries) {
-        await new Promise((resolve) => setTimeout(resolve, delay));
-        delay = Math.min(delay * 2, 8000); // Bounded exponential backoff
+  try {
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        await connectDB();
+        return;
+      } catch (dbError: unknown) {
+        const err = dbError instanceof Error ? dbError : new Error(String(dbError));
+        const isFinalFailure = attempt === maxAttempts - 1;
+
+        if (isFinalFailure) {
+          logger.error(
+            { err },
+            `MongoDB connection failed after ${maxAttempts} attempts. Server running; health check will report DB status.`,
+          );
+        } else {
+          const delay = Math.min(baseDelayMs * 2 ** attempt, 30000);
+          logger.warn(
+            `MongoDB connection attempt ${attempt + 1}/${maxAttempts} failed: ${err.message}. Retrying in ${delay}ms...`,
+          );
+          await new Promise((resolve) => setTimeout(resolve, delay));
+        }
       }
     }
+  } finally {
+    isConnecting = false;
   }
-
-  logger.warn(
-    "MongoDB could not connect after maximum retries. Server running; health check will report DB status.",
-  );
 };
 
 const startServer = async (): Promise<void> => {
