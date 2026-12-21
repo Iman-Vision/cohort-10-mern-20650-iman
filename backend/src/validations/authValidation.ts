@@ -18,8 +18,20 @@ export const signupSchema = z.object({
     .refine(withinBcryptByteLimit, `Password cannot exceed ${MAX_BCRYPT_BYTES} UTF-8 bytes`),
 });
 
+const emailField = z.string().trim().toLowerCase().email("Please provide a valid email address");
+
+export const emailOnlySchema = z.object({ email: emailField });
+
+export const resetPasswordSchema = z.object({
+  token: z.string().regex(/^[a-f0-9]{64}$/, "Invalid or expired reset link"),
+  password: z
+    .string()
+    .min(6, "Password must be at least 6 characters long")
+    .refine(withinBcryptByteLimit, `Password cannot exceed ${MAX_BCRYPT_BYTES} UTF-8 bytes`),
+});
+
 export const loginSchema = z.object({
-  email: z.string().trim().toLowerCase().email("Please provide a valid email address"),
+  email: emailField,
   password: z
     .string()
     .min(1, "Password is required")
@@ -28,3 +40,5 @@ export const loginSchema = z.object({
 
 export type SignupDTO = z.infer<typeof signupSchema>;
 export type LoginDTO = z.infer<typeof loginSchema>;
+export type EmailOnlyDTO = z.infer<typeof emailOnlySchema>;
+export type ResetPasswordDTO = z.infer<typeof resetPasswordSchema>;

@@ -3,6 +3,7 @@ import { authService } from "../services/authService.js";
 import { env } from "../config/env.js";
 import { AppError } from "../utils/AppError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import type { JwtPayload } from "../types/auth.js";
 
 export const COOKIE_NAME = "token";
 
@@ -38,14 +39,14 @@ export const protect = asyncHandler(async (req: Request, _res: Response, next: N
     throw new AppError("You are not logged in. Please log in to get access.", 401, "UNAUTHORIZED");
   }
 
-  let userId: string;
+  let payload: JwtPayload;
   try {
-    userId = authService.verifyToken(token).id;
+    payload = authService.verifyToken(token);
   } catch {
     throw new AppError("Invalid or expired session. Please log in again.", 401, "INVALID_TOKEN");
   }
 
-  req.user = await authService.getCurrentUser(userId);
+  req.user = await authService.getCurrentUser(payload.id, payload.iat);
   next();
 });
 
@@ -55,7 +56,8 @@ export const optionalAuth = asyncHandler(
     const token = extractToken(req);
     if (token) {
       try {
-        req.user = await authService.getCurrentUser(authService.verifyToken(token).id);
+        const payload = authService.verifyToken(token);
+        req.user = await authService.getCurrentUser(payload.id, payload.iat);
       } catch {
         req.user = undefined;
       }

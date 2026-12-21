@@ -11,6 +11,7 @@ export interface EnvConfig {
   jwtExpiresIn: string;
   jwtExpiresInMs: number;
   logLevel: string;
+  smtp: { host: string; port: number; user: string; pass: string; from: string } | null;
 }
 
 const validNodeEnvs = ["development", "production", "test"] as const;
@@ -76,6 +77,21 @@ const resolveMongoUri = (): string => {
   return uri;
 };
 
+// Optional: without SMTP settings the app runs, but password reset emails are refused
+const resolveSmtp = (): EnvConfig["smtp"] => {
+  const user = process.env.SMTP_USER?.trim();
+  // Gmail shows app passwords in groups of four; the spaces are not part of it
+  const pass = process.env.SMTP_PASS?.replace(/\s+/g, "");
+  if (!user || !pass) return null;
+  return {
+    host: process.env.SMTP_HOST?.trim() || "smtp.gmail.com",
+    port: parsePort(process.env.SMTP_PORT || "465"),
+    user,
+    pass,
+    from: process.env.MAIL_FROM?.trim() || `Notes <${user}>`,
+  };
+};
+
 const parsedJwtExpiresIn = parseJwtExpiresIn(process.env.JWT_EXPIRES_IN || undefined);
 
 export const env: EnvConfig = {
@@ -87,4 +103,5 @@ export const env: EnvConfig = {
   jwtExpiresIn: parsedJwtExpiresIn.value,
   jwtExpiresInMs: parsedJwtExpiresIn.ms,
   logLevel: process.env.LOG_LEVEL || "info",
+  smtp: resolveSmtp(),
 };

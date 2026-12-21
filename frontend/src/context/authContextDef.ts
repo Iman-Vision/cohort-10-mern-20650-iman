@@ -6,6 +6,7 @@ export interface AuthContextType {
   loading: boolean;
   login: (payload: LoginPayload) => Promise<User>;
   signup: (payload: SignupPayload) => Promise<User>;
+  resetPassword: (token: string, password: string) => Promise<User>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }

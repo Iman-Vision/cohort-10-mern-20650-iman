@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { getMeApi, loginApi, logoutApi, signupApi } from '../api/authApi';
+import { getMeApi, loginApi, logoutApi, resetPasswordApi, signupApi } from '../api/authApi';
 import { AuthContext } from './authContextDef';
 import type { LoginPayload, SignupPayload, User } from '../types/auth';
 
@@ -69,6 +69,12 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
     }
   }, []);
 
+  const resetPassword = useCallback(async (token: string, password: string): Promise<User> => {
+    const updatedUser = await resetPasswordApi(token, password);
+    setUser(updatedUser);
+    return updatedUser;
+  }, []);
+
   const logout = useCallback(async (): Promise<void> => {
     try {
       await logoutApi();
@@ -80,7 +86,9 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, signup, logout, refreshUser }}>
+    <AuthContext.Provider
+      value={{ user, loading, login, signup, resetPassword, logout, refreshUser }}
+    >
       {children}
     </AuthContext.Provider>
   );

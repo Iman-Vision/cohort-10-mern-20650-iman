@@ -5,6 +5,9 @@ export interface IUser extends Document {
   name: string;
   email: string;
   passwordHash: string;
+  passwordChangedAt?: Date;
+  passwordResetTokenHash?: string;
+  passwordResetExpires?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -31,6 +34,9 @@ const userSchema = new Schema<IUser>(
       required: [true, "Password hash is required"],
       select: false,
     },
+    passwordChangedAt: Date,
+    passwordResetTokenHash: { type: String, select: false },
+    passwordResetExpires: { type: Date, select: false },
   },
   {
     timestamps: true,

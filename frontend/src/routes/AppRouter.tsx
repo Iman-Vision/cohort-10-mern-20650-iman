@@ -4,6 +4,8 @@ import ProtectedRoute from '../components/ProtectedRoute';
 import DashboardPage from '../pages/DashboardPage';
 import LoginPage from '../pages/LoginPage';
 import SignupPage from '../pages/SignupPage';
+import ForgotPasswordPage from '../pages/ForgotPasswordPage';
+import ResetPasswordPage from '../pages/ResetPasswordPage';
 import NewNotePage from '../pages/NewNotePage';
 import NoteDetailPage from '../pages/NoteDetailPage';
 import TrashPage from '../pages/TrashPage';
@@ -20,6 +22,8 @@ const AppRouter = (): React.JSX.Element => (
       {/* Auth pages – no navbar */}
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
 
       {/* Protected app layout with navbar */}
       <Route element={<ProtectedRoute />}>

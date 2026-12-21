@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import alertIcon from '../assets/figma/alert-icon.svg';
 import authPattern from '../assets/figma/auth-pattern.svg';
 import btnSpinner from '../assets/figma/btn-spinner.svg';
@@ -45,9 +45,12 @@ const getSignupAlert = (err: unknown): AlertBanner => {
 const SignupPage = (): React.JSX.Element => {
   const { user, loading, signup } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(
+    () => (location.state as { email?: string } | null)?.email ?? '',
+  );
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<SignupFieldErrors>({});

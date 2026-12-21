@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { checkEmailApi } from '../api/authApi';
 import alertIcon from '../assets/figma/alert-icon.svg';
 import authPattern from '../assets/figma/auth-pattern.svg';
 import btnSpinner from '../assets/figma/btn-spinner.svg';
@@ -64,6 +65,8 @@ const LoginPage = (): React.JSX.Element => {
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
   const [alert, setAlert] = useState<AlertBanner | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // Email first: check whether the account exists, then ask for the password or offer signup
+  const [step, setStep] = useState<'email' | 'password' | 'not-found'>('email');
 
   const state = location.state as LocationState | null;
   const redirectTo = state?.from?.pathname || '/';
@@ -80,7 +83,7 @@ const LoginPage = (): React.JSX.Element => {
       errors.email = 'Enter a valid email address.';
     }
 
-    if (!password) {
+    if (step === 'password' && !password) {
       errors.password = 'Enter the password for your account.';
     }
 
@@ -105,6 +108,10 @@ const LoginPage = (): React.JSX.Element => {
 
     setSubmitting(true);
     try {
+      if (step === 'email') {
+        setStep((await checkEmailApi(email.trim().toLowerCase())) ? 'password' : 'not-found');
+        return;
+      }
       await login({ email: email.trim().toLowerCase(), password });
       navigate(redirectTo, { replace: true });
     } catch (err: unknown) {
@@ -166,17 +173,33 @@ const LoginPage = (): React.JSX.Element => {
 
         <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-[13px]">
           <div className="flex flex-col gap-[5px]">
-            <label
-              htmlFor="login-email"
-              className="text-[13px] font-semibold leading-[18px] text-[#2c241b] dark:text-[#f0e8db]"
-            >
-              Email
-            </label>
+            <div className="flex items-center justify-between">
+              <label
+                htmlFor="login-email"
+                className="text-[13px] font-semibold leading-[18px] text-[#2c241b] dark:text-[#f0e8db]"
+              >
+                Email
+              </label>
+              {step !== 'email' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep('email');
+                    setPassword('');
+                    setAlert(null);
+                  }}
+                  className="cursor-pointer text-[12px] font-semibold text-[#805626] hover:underline dark:text-[#d6b886]"
+                >
+                  Change
+                </button>
+              )}
+            </div>
             <input
               id="login-email"
               type="email"
               autoComplete="email"
               value={email}
+              readOnly={step !== 'email'}
               onChange={(e) => {
                 setEmail(e.target.value);
                 if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
@@ -197,59 +220,85 @@ const LoginPage = (): React.JSX.Element => {
             )}
           </div>
 
-          <div className="flex flex-col gap-[5px]">
-            <label
-              htmlFor="login-password"
-              className="text-[13px] font-semibold leading-[18px] text-[#2c241b] dark:text-[#f0e8db]"
-            >
-              Password
-            </label>
-            <div
-              className={[
-                'flex h-[43px] w-full items-center gap-2 rounded-[8px] border bg-[#fffcf7] px-3 transition dark:bg-[#191816]',
-                fieldErrors.password
-                  ? 'border-[#b16960] focus-within:border-[#b16960]'
-                  : 'border-[#d9ccbb] focus-within:border-[#805626] dark:border-[#79705f] dark:focus-within:border-[#d6b886]',
-              ].join(' ')}
-            >
-              <input
-                id="login-password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  if (fieldErrors.password)
-                    setFieldErrors((prev) => ({ ...prev, password: undefined }));
-                }}
-                placeholder="Enter your password"
-                aria-invalid={Boolean(fieldErrors.password)}
-                className="flex-1 bg-transparent text-[13px] leading-[18px] text-[#2c241b] placeholder-[#8c7d6b] focus:outline-none dark:text-[#f0e8db] dark:placeholder-[#aa9f8e]"
-              />
+          {step === 'password' && (
+            <div className="flex flex-col gap-[5px]">
+              <label
+                htmlFor="login-password"
+                className="text-[13px] font-semibold leading-[18px] text-[#2c241b] dark:text-[#f0e8db]"
+              >
+                Password
+              </label>
+              <div
+                className={[
+                  'flex h-[43px] w-full items-center gap-2 rounded-[8px] border bg-[#fffcf7] px-3 transition dark:bg-[#191816]',
+                  fieldErrors.password
+                    ? 'border-[#b16960] focus-within:border-[#b16960]'
+                    : 'border-[#d9ccbb] focus-within:border-[#805626] dark:border-[#79705f] dark:focus-within:border-[#d6b886]',
+                ].join(' ')}
+              >
+                <input
+                  id="login-password"
+                  autoFocus
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (fieldErrors.password)
+                      setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                  }}
+                  placeholder="Enter your password"
+                  aria-invalid={Boolean(fieldErrors.password)}
+                  className="flex-1 bg-transparent text-[13px] leading-[18px] text-[#2c241b] placeholder-[#8c7d6b] focus:outline-none dark:text-[#f0e8db] dark:placeholder-[#aa9f8e]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="cursor-pointer rounded p-[3px] opacity-80 transition hover:opacity-100"
+                >
+                  <img
+                    src={eyeIcon}
+                    alt=""
+                    width={17}
+                    height={17}
+                    className="block h-[17px] w-[17px] invert dark:invert-0"
+                  />
+                </button>
+              </div>
+              {fieldErrors.password && (
+                <p className="text-[12px] font-medium leading-[17px] text-[#8f382f] dark:text-[#f1aca3]">
+                  {fieldErrors.password}
+                </p>
+              )}
+              <Link
+                to="/forgot-password"
+                state={{ email: email.trim() }}
+                className="self-end text-[12px] font-semibold text-[#805626] hover:underline dark:text-[#d6b886]"
+              >
+                Forgot password?
+              </Link>
+            </div>
+          )}
+
+          {step === 'not-found' && (
+            <div className="flex flex-col gap-3 rounded-[8px] bg-[#f3ebdf] px-3 py-3 text-[13px] leading-[19px] text-[#5e5144] dark:bg-[#2b2824] dark:text-[#c3b9a8]">
+              <p>
+                There's no account for <span className="font-semibold">{email.trim()}</span>. Do you
+                want to create one?
+              </p>
               <button
                 type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="cursor-pointer rounded p-[3px] opacity-80 transition hover:opacity-100"
+                onClick={() => navigate('/signup', { state: { email: email.trim() } })}
+                className="w-full cursor-pointer rounded-[8px] bg-[#d9b680] px-[13px] py-2.5 text-[14px] font-semibold text-[#241b11] transition hover:bg-[#cca66c] dark:bg-[#d6b886] dark:hover:bg-[#c8a875]"
               >
-                <img
-                  src={eyeIcon}
-                  alt=""
-                  width={17}
-                  height={17}
-                  className="block h-[17px] w-[17px] invert dark:invert-0"
-                />
+                Create account
               </button>
             </div>
-            {fieldErrors.password && (
-              <p className="text-[12px] font-medium leading-[17px] text-[#8f382f] dark:text-[#f1aca3]">
-                {fieldErrors.password}
-              </p>
-            )}
-          </div>
-
+          )}
           <button
             type="submit"
+            hidden={step === 'not-found'}
             disabled={submitting}
             className={[
               'mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-[8px] px-[13px] py-3 text-[14px] font-semibold leading-[20px] text-[#241b11] transition disabled:cursor-not-allowed',
@@ -267,7 +316,15 @@ const LoginPage = (): React.JSX.Element => {
                 className="block h-[17px] w-[17px] animate-spin"
               />
             )}
-            <span>{submitting ? 'Signing in...' : 'Sign In'}</span>
+            <span>
+              {step === 'email'
+                ? submitting
+                  ? 'Checking...'
+                  : 'Continue'
+                : submitting
+                  ? 'Signing in...'
+                  : 'Sign In'}
+            </span>
           </button>
         </form>
 
