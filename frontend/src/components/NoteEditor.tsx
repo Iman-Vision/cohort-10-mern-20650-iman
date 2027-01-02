@@ -80,7 +80,7 @@ const NoteEditor = ({
 
   const editor = useEditor({
     // Keeps images already stored in a note from being dropped on save
-    extensions: [StarterKit, Image],
+    extensions: [StarterKit, Image.configure({ allowBase64: true })],
     shouldRerenderOnTransaction: true,
     content: sanitizeHtml(initialContent),
     editorProps: {
