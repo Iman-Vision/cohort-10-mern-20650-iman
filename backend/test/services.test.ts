@@ -175,13 +175,17 @@ describe("Services", () => {
       noteRepo.restore.resolves(null);
       const service = new NoteService(noteRepo);
 
+      const deletedAt = new Date("2026-01-01T00:00:00Z");
       try {
-        await service.restoreNote(noteId.toString(), userId);
+        await service.restoreNote(noteId.toString(), userId, deletedAt);
         expect.fail("Expected restoreNote to throw");
       } catch (err) {
         expect(err).to.be.instanceOf(AppError);
         expect((err as AppError).code).to.equal("NOTE_NOT_IN_TRASH");
       }
+      expect(noteRepo.restore.calledOnceWithExactly(noteId.toString(), userId, deletedAt)).to.equal(
+        true,
+      );
     });
 
     it("permanentlyDeleteNote succeeds when repository deletes the record", async () => {
@@ -307,8 +311,12 @@ describe("Services", () => {
       const trash = await service.getTrashNotes(userId);
       expect(trash).to.have.lengthOf(1);
 
-      const restored = await service.restoreNote(noteId.toString(), userId);
+      const deletedAt = new Date("2026-01-01T00:00:00Z");
+      const restored = await service.restoreNote(noteId.toString(), userId, deletedAt);
       expect(restored.id).to.equal(noteId.toString());
+      expect(noteRepo.restore.calledOnceWithExactly(noteId.toString(), userId, deletedAt)).to.equal(
+        true,
+      );
     });
 
     it("permanentlyDeleteNote throws 404 when note does not exist", async () => {

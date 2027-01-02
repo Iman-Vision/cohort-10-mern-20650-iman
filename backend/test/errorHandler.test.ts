@@ -2,6 +2,7 @@ import { expect } from "chai";
 import request from "supertest";
 import type { NextFunction, Request, Response } from "express";
 import app from "../src/app.js";
+import { env } from "../src/config/env.js";
 import { errorHandler } from "../src/middleware/errorHandler.js";
 import { AppError } from "../src/utils/AppError.js";
 
@@ -59,12 +60,18 @@ describe("errorHandler mappings", () => {
     return captured;
   };
 
-  it("hides details and stack trace for unexpected errors", () => {
-    const { status, body } = run(new Error("database password is hunter2"));
-    expect(status).to.equal(500);
-    expect(body.error.code).to.equal("INTERNAL_SERVER_ERROR");
-    expect(body.error.message).to.not.match(/hunter2/);
-    expect(body.error.stack).to.equal(undefined);
+  it("hides details and stack trace for unexpected errors in production", () => {
+    const previous = env.nodeEnv;
+    env.nodeEnv = "production";
+    try {
+      const { status, body } = run(new Error("database password is hunter2"));
+      expect(status).to.equal(500);
+      expect(body.error.code).to.equal("INTERNAL_SERVER_ERROR");
+      expect(body.error.message).to.not.match(/hunter2/);
+      expect(body.error.stack).to.equal(undefined);
+    } finally {
+      env.nodeEnv = previous;
+    }
   });
 
   it("passes AppError status, code and message through", () => {

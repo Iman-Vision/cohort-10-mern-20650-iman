@@ -71,7 +71,7 @@ export const protect = asyncHandler(async (req: Request, _res: Response, next: N
 });
 
 // Like protect, but never rejects absent or invalid sessions: logout must still clear stale cookies.
-// Datastore errors during user lookup are propagated so logout cannot clear another account's cookie.
+// If the user lookup fails, the verified token user ID is kept so logout can still compare accounts.
 export const optionalAuth = asyncHandler(
   async (req: Request, _res: Response, next: NextFunction) => {
     const token = extractToken(req);

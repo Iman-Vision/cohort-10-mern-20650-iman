@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
+import Image from '@tiptap/extension-image';
 import StarterKit from '@tiptap/starter-kit';
 import alertIcon from '../assets/figma/alert-icon.svg';
 import btnSpinner from '../assets/figma/btn-spinner.svg';
@@ -73,12 +74,13 @@ const NoteEditor = ({
 
   const titleInputRef = useRef<HTMLInputElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
-  const dictationEndRef = useRef<Promise<void> | null>(null);
+  const dictationEndsRef = useRef(new Set<Promise<void>>());
   const savingRef = useRef(false);
   const unmountedRef = useRef(false);
 
   const editor = useEditor({
-    extensions: [StarterKit],
+    // Keeps images already stored in a note from being dropped on save
+    extensions: [StarterKit, Image],
     shouldRerenderOnTransaction: true,
     content: sanitizeHtml(initialContent),
     editorProps: {
@@ -123,11 +125,14 @@ const NoteEditor = ({
   // Stops dictation and waits for its last result, so a save includes everything said.
   // Falls back after a short wait in case the browser never reports the end.
   const finishDictation = (): Promise<void> => {
-    const recognition = recognitionRef.current;
-    const ended = dictationEndRef.current;
-    if (!recognition || !ended) return Promise.resolve();
-    recognition.stop();
-    return Promise.race([ended, new Promise<void>((resolve) => setTimeout(resolve, 2000))]);
+    recognitionRef.current?.stop();
+    // A stopped recognizer can still deliver results until it ends, even after a new one started
+    const pending = [...dictationEndsRef.current];
+    if (pending.length === 0) return Promise.resolve();
+    return Promise.race([
+      Promise.all(pending).then(() => undefined),
+      new Promise<void>((resolve) => setTimeout(resolve, 2000)),
+    ]);
   };
 
   const submitAfterDictation = async (titleFor: (cleanHtml: string) => string): Promise<void> => {
@@ -235,10 +240,10 @@ const NoteEditor = ({
     });
     const finish = (): boolean => {
       markEnded();
+      dictationEndsRef.current.delete(ended);
       // A recognizer that was replaced must not change the current one's state
       if (recognitionRef.current !== recognition) return false;
       recognitionRef.current = null;
-      dictationEndRef.current = null;
       setListening(false);
       return true;
     };
@@ -252,7 +257,7 @@ const NoteEditor = ({
     };
 
     recognitionRef.current = recognition;
-    dictationEndRef.current = ended;
+    dictationEndsRef.current.add(ended);
     recognition.start();
     setListening(true);
   };

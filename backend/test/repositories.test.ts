@@ -64,6 +64,8 @@ describe("Repositories", () => {
 
       const res = await repo.create(userId, { title: "Test", plainText: "Body" });
       expect(createStub.calledOnce).to.equal(true);
+      const created = createStub.firstCall.args[0] as unknown as { user: mongoose.Types.ObjectId };
+      expect(created.user.equals(userId)).to.equal(true);
       expect(res).to.deep.equal({ title: "Test" });
     });
 
@@ -80,6 +82,7 @@ describe("Repositories", () => {
       });
 
       const queryArg = findStub.firstCall.args[0] as Record<string, unknown>;
+      expect((queryArg.user as mongoose.Types.ObjectId).equals(userId)).to.equal(true);
       expect(queryArg.deletedAt).to.equal(null);
       expect(queryArg.tags).to.equal("work");
       expect(queryArg.color).to.equal("blue");
@@ -95,6 +98,7 @@ describe("Repositories", () => {
 
       await repo.findTrashByUser(userId);
       const queryArg = findStub.firstCall.args[0] as Record<string, unknown>;
+      expect((queryArg.user as mongoose.Types.ObjectId).equals(userId)).to.equal(true);
       expect(queryArg.deletedAt).to.deep.equal({ $ne: null });
       expect(sortStub.calledOnceWithExactly({ deletedAt: -1 })).to.equal(true);
     });
@@ -104,21 +108,28 @@ describe("Repositories", () => {
       const findOneStub = sinon.stub(Note, "findOne").returns({ exec: execStub } as never);
 
       await repo.findActiveById(noteId, userId);
-      expect((findOneStub.firstCall.args[0] as Record<string, unknown>).deletedAt).to.equal(null);
+      const filter = findOneStub.firstCall.args[0] as Record<string, unknown>;
+      expect((filter._id as mongoose.Types.ObjectId).equals(noteId)).to.equal(true);
+      expect((filter.user as mongoose.Types.ObjectId).equals(userId)).to.equal(true);
+      expect(filter.deletedAt).to.equal(null);
     });
 
     it("softDelete sets a deletedAt later than the previous trash on an active note", async () => {
       const execStub = sinon.stub().resolves(null);
       const stub = sinon.stub(Note, "findOneAndUpdate").returns({ exec: execStub } as never);
 
-      await repo.softDelete(noteId, userId);
+      const updatedAt = new Date("2026-01-01T00:00:00Z");
+      await repo.softDelete(noteId, userId, updatedAt);
       const [filter, pipeline, options] = stub.firstCall.args as unknown as [
-        { deletedAt: null },
+        { deletedAt: null; updatedAt: Date },
         { $set: Record<string, unknown> }[],
         { updatePipeline: boolean },
       ];
       expect(filter.deletedAt).to.equal(null);
-      expect(pipeline[0].$set.deletedAt).to.have.property("$max").that.includes("$$NOW");
+      expect(filter.updatedAt).to.equal(updatedAt);
+      expect(pipeline[0].$set.deletedAt).to.deep.equal({
+        $max: ["$$NOW", { $add: [{ $ifNull: ["$lastDeletedAt", new Date(0)] }, 1] }],
+      });
       expect(pipeline[1].$set.lastDeletedAt).to.equal("$deletedAt");
       expect(options.updatePipeline).to.equal(true);
     });
@@ -147,9 +158,14 @@ describe("Repositories", () => {
 
     it("permanentlyDelete returns true when deletedCount > 0", async () => {
       const execStub = sinon.stub().resolves({ deletedCount: 1 });
-      sinon.stub(Note, "deleteOne").returns({ exec: execStub } as never);
+      const stub = sinon.stub(Note, "deleteOne").returns({ exec: execStub } as never);
 
-      const deleted = await repo.permanentlyDelete(noteId, userId);
+      const deletedAt = new Date("2026-01-01T00:00:00Z");
+      const deleted = await repo.permanentlyDelete(noteId, userId, deletedAt);
+      const filter = stub.firstCall.args[0] as Record<string, unknown>;
+      expect((filter._id as mongoose.Types.ObjectId).equals(noteId)).to.equal(true);
+      expect((filter.user as mongoose.Types.ObjectId).equals(userId)).to.equal(true);
+      expect(filter.deletedAt).to.equal(deletedAt);
       expect(deleted).to.equal(true);
     });
   });

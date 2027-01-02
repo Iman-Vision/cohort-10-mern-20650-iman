@@ -13,6 +13,7 @@ import {
 } from "../src/config/indexes.js";
 import { Note, TRASH_TTL_SECONDS } from "../src/models/Note.js";
 import { User } from "../src/models/User.js";
+import { AppError } from "../src/utils/AppError.js";
 
 describe("Config, DB & App health", () => {
   afterEach(() => {
@@ -60,6 +61,24 @@ describe("Index readiness", () => {
 
   afterEach(() => {
     sinon.restore();
+  });
+
+  // Readiness stays true once set, so this runs before any test that builds the user indexes
+  it("refuses signup with 503 until the user indexes are built", async () => {
+    sinon.stub(User, "createIndexes").rejects(new Error("build failed"));
+    sinon.stub(Note, "createIndexes").resolves();
+    sinon.stub(Note.collection, "indexes").resolves([] as never);
+    await ensureIndexes().catch(() => undefined);
+
+    const next = sinon.spy();
+    try {
+      requireUserIndexes({} as never, {} as never, next);
+      expect.fail("Expected requireUserIndexes to throw");
+    } catch (err) {
+      expect((err as AppError).statusCode).to.equal(503);
+      expect((err as AppError).code).to.equal("SERVICE_UNAVAILABLE");
+    }
+    expect(next.called).to.equal(false);
   });
 
   it("enables search and trash when both indexes exist", async () => {

@@ -220,7 +220,8 @@ describe("Middleware", () => {
       });
 
       for (let i = 0; i < 20; i += 1) {
-        await request(limitedApp).get("/test");
+        const allowed = await request(limitedApp).get("/test");
+        expect(allowed.status).to.equal(200);
       }
       const blocked = await request(limitedApp).get("/test");
       expect(blocked.status).to.equal(429);

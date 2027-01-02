@@ -55,6 +55,7 @@ describe("Controllers", () => {
       await controller.signup(req, res, (() => undefined) as NextFunction);
 
       expect(cookieStub.calledOnceWith("token", "jwt-token")).to.equal(true);
+      expect(cookieStub.firstCall.args[2]).to.include({ httpOnly: true });
       expect(statusStub.calledOnceWithExactly(201)).to.equal(true);
       expect(jsonStub.firstCall.args[0].success).to.equal(true);
     });
@@ -73,6 +74,7 @@ describe("Controllers", () => {
       } as Request;
 
       await controller.login(req, res, (() => undefined) as NextFunction);
+      expect(cookieStub.firstCall.args[2]).to.include({ httpOnly: true });
 
       expect(cookieStub.calledOnceWith("token", "jwt-token")).to.equal(true);
       expect(jsonStub.firstCall.args[0].success).to.equal(true);
